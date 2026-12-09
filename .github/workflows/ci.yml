@@ -17,3 +17,10 @@ jobs:
 
       - name: Package app bundle
         run: bash build.sh
+
+      - name: Validate app icon
+        run: |
+          iconutil -c iconset LiteEdit.icns -o /tmp/AppIcon.iconset
+          ls /tmp/AppIcon.iconset
+          test -f /tmp/AppIcon.iconset/icon_512x512@2x.png
+          test -f /tmp/AppIcon.iconset/icon_16x16.png
