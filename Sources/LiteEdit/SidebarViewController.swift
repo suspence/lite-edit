@@ -147,6 +147,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             self, selector: #selector(sidebarFontSizeChanged),
             name: Theme.sidebarFontSizeDidChange, object: nil
         )
+        // While not pinned, the sidebar follows the editor zoom.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(editorFontSizeChanged),
+            name: Theme.editorFontSizeDidChange, object: nil
+        )
     }
 
     /// True when keyboard focus is in the file tree, so zoom targets it.
@@ -154,6 +159,13 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         guard isViewLoaded, !view.isHidden,
               let fr = view.window?.firstResponder as? NSView else { return false }
         return fr.isDescendant(of: view)
+    }
+
+    @objc private func editorFontSizeChanged(_ n: Notification) {
+        // Quarter rate means many editor steps leave the sidebar size as is.
+        guard Theme.sidebarPinnedFontSize == nil,
+              headerLabel.font?.pointSize != Theme.sidebarFontSize else { return }
+        sidebarFontSizeChanged(n)
     }
 
     @objc private func sidebarFontSizeChanged(_ n: Notification) {

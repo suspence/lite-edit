@@ -123,17 +123,26 @@ enum Theme {
     static var statusFont: NSFont { NSFont.systemFont(ofSize: statusFontSize, weight: .regular) }
     static var statusBarHeight: CGFloat { (24 * statusFontSize / 11).rounded() }
 
-    // MARK: - Sidebar font size (zoomed on its own when the sidebar has focus)
+    // MARK: - Sidebar font size
 
+    /// By default the sidebar follows the editor zoom at a quarter rate, like
+    /// the status bar. Zooming the sidebar while it has focus pins it to its
+    /// own size (remembered across launches); resetting it there un-pins it.
     static let defaultSidebarFontSize: CGFloat = 11
     static let sidebarFontSizes: [CGFloat] = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24]
     static let sidebarFontSizeDidChange = Notification.Name("LiteEditSidebarFontSizeDidChange")
     private static let sidebarFontSizeKey = "SidebarFontSize"
 
-    static private(set) var sidebarFontSize: CGFloat = {
+    /// The sidebar's own size, or nil while it follows the editor.
+    static private(set) var sidebarPinnedFontSize: CGFloat? = {
         let saved = UserDefaults.standard.double(forKey: sidebarFontSizeKey)
-        return saved > 0 ? clamp(CGFloat(saved), to: sidebarFontSizes) : defaultSidebarFontSize
+        return saved > 0 ? clamp(CGFloat(saved), to: sidebarFontSizes) : nil
     }()
+
+    static var sidebarFontSize: CGFloat {
+        sidebarPinnedFontSize
+            ?? max(9, (defaultSidebarFontSize + (editorFontSize - defaultEditorFontSize) / 4).rounded())
+    }
 
     static var sidebarFont: NSFont { NSFont.systemFont(ofSize: sidebarFontSize, weight: .regular) }
     static var sidebarHeaderFont: NSFont { NSFont.systemFont(ofSize: sidebarFontSize, weight: .semibold) }
@@ -141,19 +150,22 @@ enum Theme {
     static var sidebarRowHeight: CGFloat { (24 * sidebarFontSize / defaultSidebarFontSize).rounded() }
     static var sidebarIconSize: CGFloat { (16 * sidebarFontSize / defaultSidebarFontSize).rounded() }
 
-    static func zoomSidebarIn()  { setSidebarFontSize(step(sidebarFontSize, up: true, in: sidebarFontSizes)) }
-    static func zoomSidebarOut() { setSidebarFontSize(step(sidebarFontSize, up: false, in: sidebarFontSizes)) }
-    static func resetSidebarZoom() { setSidebarFontSize(defaultSidebarFontSize) }
+    static func zoomSidebarIn()  { pinSidebarFontSize(step(sidebarFontSize, up: true, in: sidebarFontSizes)) }
+    static func zoomSidebarOut() { pinSidebarFontSize(step(sidebarFontSize, up: false, in: sidebarFontSizes)) }
 
-    static func setSidebarFontSize(_ size: CGFloat) {
-        let newSize = clamp(size, to: sidebarFontSizes)
-        guard newSize != sidebarFontSize else { return }
-        sidebarFontSize = newSize
-        if newSize == defaultSidebarFontSize {
-            UserDefaults.standard.removeObject(forKey: sidebarFontSizeKey)
-        } else {
-            UserDefaults.standard.set(Double(newSize), forKey: sidebarFontSizeKey)
-        }
+    /// Un-pins the sidebar so it follows the editor zoom again.
+    static func resetSidebarZoom() {
+        guard sidebarPinnedFontSize != nil else { return }
+        sidebarPinnedFontSize = nil
+        UserDefaults.standard.removeObject(forKey: sidebarFontSizeKey)
         NotificationCenter.default.post(name: sidebarFontSizeDidChange, object: nil)
+    }
+
+    private static func pinSidebarFontSize(_ size: CGFloat) {
+        let newSize = clamp(size, to: sidebarFontSizes)
+        let changed = newSize != sidebarFontSize
+        sidebarPinnedFontSize = newSize
+        UserDefaults.standard.set(Double(newSize), forKey: sidebarFontSizeKey)
+        if changed { NotificationCenter.default.post(name: sidebarFontSizeDidChange, object: nil) }
     }
 }

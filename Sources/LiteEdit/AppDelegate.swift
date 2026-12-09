@@ -1,6 +1,6 @@
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var windowController: MainWindowController?
     private var recentMenu: NSMenu!
 
@@ -12,6 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         wc.showWindow(nil)
         wc.restoreSession()
         return wc
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // We add our own "Full Screen" item; stop AppKit from inserting its
+        // "Enter Full Screen" / "Exit Full Screen" item into the View menu.
+        UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -98,7 +104,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         viewMenu.addItem(.separator())
         viewMenu.addItem(item("Zoom In", #selector(doZoomIn), "+"))
         viewMenu.addItem(item("Zoom Out", #selector(doZoomOut), "-"))
-        viewMenu.addItem(item("Actual Size", #selector(doResetZoom), "0"))
+        viewMenu.addItem(item("Reset", #selector(doResetZoom), "0"))
+        viewMenu.addItem(.separator())
+        let fullScreen = item("Full Screen", #selector(doToggleFullScreen), "f")
+        fullScreen.keyEquivalentModifierMask = [.control, .command]
+        viewMenu.addItem(fullScreen)
         viewItem.submenu = viewMenu
         main.addItem(viewItem)
 
@@ -214,4 +224,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func doZoomIn()        { ensureWindowControllerReady().zoomIn() }
     @objc func doZoomOut()       { ensureWindowControllerReady().zoomOut() }
     @objc func doResetZoom()     { ensureWindowControllerReady().resetZoom() }
+    /// Routed through here (not NSWindow.toggleFullScreen directly) so AppKit
+    /// doesn't retitle the item "Enter/Exit Full Screen".
+    @objc func doToggleFullScreen() { ensureWindowControllerReady().window?.toggleFullScreen(nil) }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(doToggleFullScreen) {
+            let isFull = windowController?.window?.styleMask.contains(.fullScreen) ?? false
+            menuItem.state = isFull ? .on : .off
+        }
+        return true
+    }
 }

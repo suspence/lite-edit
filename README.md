@@ -97,8 +97,9 @@ The entire app — editor, syntax highlighter, file explorer, session persistenc
 | Cmd+G | Go to line |
 | Cmd+P | Quick Open |
 | Cmd+B | Toggle sidebar |
-| Cmd+= / Cmd+- | Zoom in / out: the editor (tabs follow at half rate, status bar at quarter rate), or the sidebar on its own when it has focus. Sizes are remembered |
-| Cmd+0 | Reset zoom for the focused pane |
+| Cmd+= / Cmd+- | Zoom in / out: the editor (tabs follow at half rate, sidebar and status bar at quarter rate), or the sidebar on its own when it has focus. Sizes are remembered |
+| Cmd+0 | Reset zoom for the focused pane (a sidebar reset makes it follow the editor again) |
+| Ctrl+Cmd+F | Full screen |
 | Option+Up/Down | Move line up/down |
 | Cmd+Shift+K | Delete current line |
 | Cmd+Shift+L | Select all occurrences (multi-cursor edit) |
