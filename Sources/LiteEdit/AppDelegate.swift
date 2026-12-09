@@ -123,10 +123,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The menu shows Zoom In as Cmd++ (Cmd+Shift+= on US layouts), the
     /// macOS convention; also accept plain Cmd+= like other Mac apps do.
     private func installZoomShortcut() {
-        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            guard mods == .command, event.charactersIgnoringModifiers == "=" else { return event }
-            Theme.zoomIn()
+            guard let self = self, mods == .command,
+                  event.charactersIgnoringModifiers == "=" else { return event }
+            self.doZoomIn()
             return nil
         }
     }
@@ -210,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func doGoToLine()      { ensureWindowControllerReady().showGoToLine() }
     @objc func doQuickOpen()     { ensureWindowControllerReady().showQuickOpen() }
     @objc func doToggleSidebar() { ensureWindowControllerReady().toggleSidebar() }
-    @objc func doZoomIn()        { Theme.zoomIn() }
-    @objc func doZoomOut()       { Theme.zoomOut() }
-    @objc func doResetZoom()     { Theme.resetZoom() }
+    @objc func doZoomIn()        { ensureWindowControllerReady().zoomIn() }
+    @objc func doZoomOut()       { ensureWindowControllerReady().zoomOut() }
+    @objc func doResetZoom()     { ensureWindowControllerReady().resetZoom() }
 }

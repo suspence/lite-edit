@@ -54,11 +54,11 @@ enum Theme {
     static private(set) var lineNumFont = makeLineNumFont(editorFontSize)
 
     static func zoomIn() {
-        setEditorFontSize(editorFontSizes.first(where: { $0 > editorFontSize }) ?? editorFontSize)
+        setEditorFontSize(step(editorFontSize, up: true, in: editorFontSizes))
     }
 
     static func zoomOut() {
-        setEditorFontSize(editorFontSizes.last(where: { $0 < editorFontSize }) ?? editorFontSize)
+        setEditorFontSize(step(editorFontSize, up: false, in: editorFontSizes))
     }
 
     static func resetZoom() {
@@ -82,8 +82,15 @@ enum Theme {
     /// Whole points only: fractional sizes land glyphs on sub-pixel
     /// boundaries and look soft.
     private static func clampFontSize(_ size: CGFloat) -> CGFloat {
-        let lo = editorFontSizes.first!, hi = editorFontSizes.last!
-        return min(max(size.rounded(), lo), hi)
+        clamp(size, to: editorFontSizes)
+    }
+
+    private static func clamp(_ size: CGFloat, to sizes: [CGFloat]) -> CGFloat {
+        min(max(size.rounded(), sizes.first!), sizes.last!)
+    }
+
+    private static func step(_ size: CGFloat, up: Bool, in sizes: [CGFloat]) -> CGFloat {
+        (up ? sizes.first(where: { $0 > size }) : sizes.last(where: { $0 < size })) ?? size
     }
 
     private static func makeEditorFont(_ size: CGFloat) -> NSFont {
@@ -94,5 +101,49 @@ enum Theme {
     private static func makeLineNumFont(_ size: CGFloat) -> NSFont {
         let s = max(8, (size * 11 / 13).rounded())
         return NSFont.monospacedSystemFont(ofSize: s, weight: .regular)
+    }
+
+    // MARK: - Tab bar size (follows editor zoom at half rate)
+
+    /// Tab titles grow by half the editor's change from its default size,
+    /// rounded to whole points (e.g. editor 13 -> 17pt gives tabs 12 -> 14pt).
+    static var tabFontSize: CGFloat {
+        max(9, (12 + (editorFontSize - defaultEditorFontSize) / 2).rounded())
+    }
+    static var tabBarHeight: CGFloat { (32 * tabFontSize / 12).rounded() }
+    static var tabWidth: CGFloat { (180 * tabFontSize / 12).rounded() }
+
+    // MARK: - Sidebar font size (zoomed on its own when the sidebar has focus)
+
+    static let defaultSidebarFontSize: CGFloat = 11
+    static let sidebarFontSizes: [CGFloat] = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24]
+    static let sidebarFontSizeDidChange = Notification.Name("LiteEditSidebarFontSizeDidChange")
+    private static let sidebarFontSizeKey = "SidebarFontSize"
+
+    static private(set) var sidebarFontSize: CGFloat = {
+        let saved = UserDefaults.standard.double(forKey: sidebarFontSizeKey)
+        return saved > 0 ? clamp(CGFloat(saved), to: sidebarFontSizes) : defaultSidebarFontSize
+    }()
+
+    static var sidebarFont: NSFont { NSFont.systemFont(ofSize: sidebarFontSize, weight: .regular) }
+    static var sidebarHeaderFont: NSFont { NSFont.systemFont(ofSize: sidebarFontSize, weight: .semibold) }
+    /// Row height and icon size keep their 11pt proportions (24pt rows, 16pt icons).
+    static var sidebarRowHeight: CGFloat { (24 * sidebarFontSize / defaultSidebarFontSize).rounded() }
+    static var sidebarIconSize: CGFloat { (16 * sidebarFontSize / defaultSidebarFontSize).rounded() }
+
+    static func zoomSidebarIn()  { setSidebarFontSize(step(sidebarFontSize, up: true, in: sidebarFontSizes)) }
+    static func zoomSidebarOut() { setSidebarFontSize(step(sidebarFontSize, up: false, in: sidebarFontSizes)) }
+    static func resetSidebarZoom() { setSidebarFontSize(defaultSidebarFontSize) }
+
+    static func setSidebarFontSize(_ size: CGFloat) {
+        let newSize = clamp(size, to: sidebarFontSizes)
+        guard newSize != sidebarFontSize else { return }
+        sidebarFontSize = newSize
+        if newSize == defaultSidebarFontSize {
+            UserDefaults.standard.removeObject(forKey: sidebarFontSizeKey)
+        } else {
+            UserDefaults.standard.set(Double(newSize), forKey: sidebarFontSizeKey)
+        }
+        NotificationCenter.default.post(name: sidebarFontSizeDidChange, object: nil)
     }
 }

@@ -50,11 +50,32 @@ final class MainWindowController: NSWindowController,
         )
     }
 
-    /// Saved pixel scroll offsets of background tabs are stale after a zoom;
-    /// drop them so switching back scrolls to the saved cursor instead.
     @objc private func editorFontSizeChanged(_ n: Notification) {
+        // Saved pixel scroll offsets of background tabs are stale after a
+        // zoom; drop them so switching back scrolls to the saved cursor.
         for doc in documents where doc !== curDoc { doc.scrollOffset = .zero }
+
+        // Tab bar follows the editor zoom at half rate, so its height changes.
+        tabBar.fontSizeDidChange()
+        updateTabBarFrame()
+        guard let cv = window?.contentView else { return }
+        let tabH = Theme.tabBarHeight
+        let statusH: CGFloat = 24
+        let findH: CGFloat = findBar.isHidden ? 0 : 34
+        if !findBar.isHidden {
+            findBar.frame = NSRect(x: 0, y: cv.bounds.height - tabH - findH, width: cv.bounds.width, height: findH)
+        }
+        splitView.frame = NSRect(x: 0, y: statusH, width: cv.bounds.width,
+                                 height: cv.bounds.height - tabH - findH - statusH)
     }
+
+    // MARK: - Zoom
+
+    /// Cmd+= / Cmd+- / Cmd+0 zoom whichever pane has keyboard focus: the
+    /// file tree when it is focused, otherwise the editor (and tabs).
+    func zoomIn()    { sidebarVC.hasKeyboardFocus ? Theme.zoomSidebarIn()    : Theme.zoomIn() }
+    func zoomOut()   { sidebarVC.hasKeyboardFocus ? Theme.zoomSidebarOut()   : Theme.zoomOut() }
+    func resetZoom() { sidebarVC.hasKeyboardFocus ? Theme.resetSidebarZoom() : Theme.resetZoom() }
 
     deinit {
         if let monitor = keyMonitor { NSEvent.removeMonitor(monitor) }
@@ -79,7 +100,7 @@ final class MainWindowController: NSWindowController,
     private func buildUI() {
         guard let cv = window?.contentView else { return }
 
-        let tabH: CGFloat = 32
+        let tabH = Theme.tabBarHeight
         let statusH: CGFloat = 24
 
         tabBar = TabBarView()
@@ -132,7 +153,7 @@ final class MainWindowController: NSWindowController,
 
     private func updateTabBarFrame() {
         guard let cv = window?.contentView else { return }
-        let tabH: CGFloat = 32
+        let tabH = Theme.tabBarHeight
         let editorX: CGFloat
         if sidebarVC.view.isHidden {
             editorX = 0
@@ -366,7 +387,7 @@ final class MainWindowController: NSWindowController,
 
     func showFind() {
         guard let cv = window?.contentView else { return }
-        let tabH: CGFloat = 32
+        let tabH = Theme.tabBarHeight
         let findH: CGFloat = 34
         let statusH: CGFloat = 24
         findBar.isHidden = false
@@ -527,7 +548,7 @@ final class MainWindowController: NSWindowController,
     }
     func findBarDismissed() {
         guard let cv = window?.contentView else { return }
-        let tabH: CGFloat = 32
+        let tabH = Theme.tabBarHeight
         let statusH: CGFloat = 24
         findBar.isHidden = true
         findBar.frame.size.height = 0
