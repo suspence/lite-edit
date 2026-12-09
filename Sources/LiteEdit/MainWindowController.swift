@@ -59,8 +59,11 @@ final class MainWindowController: NSWindowController,
         tabBar.fontSizeDidChange()
         updateTabBarFrame()
         guard let cv = window?.contentView else { return }
+        // Status bar follows at quarter rate, so its height changes too.
+        statusBar.fontSizeDidChange()
+        statusBar.frame = NSRect(x: 0, y: 0, width: cv.bounds.width, height: Theme.statusBarHeight)
         let tabH = Theme.tabBarHeight
-        let statusH: CGFloat = 24
+        let statusH = Theme.statusBarHeight
         let findH: CGFloat = findBar.isHidden ? 0 : 34
         if !findBar.isHidden {
             findBar.frame = NSRect(x: 0, y: cv.bounds.height - tabH - findH, width: cv.bounds.width, height: findH)
@@ -101,7 +104,7 @@ final class MainWindowController: NSWindowController,
         guard let cv = window?.contentView else { return }
 
         let tabH = Theme.tabBarHeight
-        let statusH: CGFloat = 24
+        let statusH = Theme.statusBarHeight
 
         tabBar = TabBarView()
         tabBar.delegate = self
@@ -389,7 +392,7 @@ final class MainWindowController: NSWindowController,
         guard let cv = window?.contentView else { return }
         let tabH = Theme.tabBarHeight
         let findH: CGFloat = 34
-        let statusH: CGFloat = 24
+        let statusH = Theme.statusBarHeight
         findBar.isHidden = false
         findBar.frame = NSRect(x: 0, y: cv.bounds.height - tabH - findH, width: cv.bounds.width, height: findH)
         splitView.frame = NSRect(x: 0, y: statusH, width: cv.bounds.width, height: cv.bounds.height - tabH - findH - statusH)
@@ -549,7 +552,7 @@ final class MainWindowController: NSWindowController,
     func findBarDismissed() {
         guard let cv = window?.contentView else { return }
         let tabH = Theme.tabBarHeight
-        let statusH: CGFloat = 24
+        let statusH = Theme.statusBarHeight
         findBar.isHidden = true
         findBar.frame.size.height = 0
         splitView.frame = NSRect(x: 0, y: statusH, width: cv.bounds.width, height: cv.bounds.height - tabH - statusH)

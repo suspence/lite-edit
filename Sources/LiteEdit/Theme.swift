@@ -113,6 +113,16 @@ enum Theme {
     static var tabBarHeight: CGFloat { (32 * tabFontSize / 12).rounded() }
     static var tabWidth: CGFloat { (180 * tabFontSize / 12).rounded() }
 
+    // MARK: - Status bar size (follows editor zoom at quarter rate)
+
+    /// Status bar text grows by a quarter of the editor's change from its
+    /// default size, rounded to whole points (editor 13 -> 21pt gives 11 -> 13pt).
+    static var statusFontSize: CGFloat {
+        max(9, (11 + (editorFontSize - defaultEditorFontSize) / 4).rounded())
+    }
+    static var statusFont: NSFont { NSFont.systemFont(ofSize: statusFontSize, weight: .regular) }
+    static var statusBarHeight: CGFloat { (24 * statusFontSize / 11).rounded() }
+
     // MARK: - Sidebar font size (zoomed on its own when the sidebar has focus)
 
     static let defaultSidebarFontSize: CGFloat = 11
