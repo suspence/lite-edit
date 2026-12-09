@@ -4,6 +4,7 @@
 Native macOS code editor (~3,000 lines Swift/AppKit). Single binary under 1 MB. Builds with `swift build`. Main branch, tagged v1.1.6.
 
 ## Recent Changes
+- 2026-12-09: Text zoom (Cmd+=/Cmd++, Cmd+-, Cmd+0, also in View menu). Changes the real font point size via `Theme.setEditorFontSize` (whole points, 8–48, persisted in UserDefaults `EditorFontSize`), so text stays sharp. `Theme.editorFont`/`lineNumFont` are now mutable; `Theme.editorFontSizeDidChange` notification restyles the active storage, gutter width scales, and cached tab storages are restyled lazily in `loadDoc()`.
 - 2026-04-21: **Released v1.1.6** — "Reveal in Finder" context menu for files and folders in the sidebar. Landing page and Homebrew cask updated.
 - 2026-04-17: **Released v1.1.3** — large-file lazy highlighting, markdown live-rehighlight, tab-switch viewport restoration. Landing page updated. Publish-release skill created (replaces old release rule).
 - 2026-04-14: Tab-switch cursor reset fix (v1.1.2) — two issues: (1) cursor jumped to line 1 because `replaceTextStorage()` triggers a deferred layout pass that resets NSTextView's selection after synchronous `restoreCursorPosition()`; fixed with `deferredRestoreCursor()` (async dispatch). (2) Scroll clamped to ~line 135 for deep positions because NSLayoutManager lazy layout left the text view frame too short; fixed with `ensureLayout(forCharacterRange:)` up to the saved cursor offset before scrolling.

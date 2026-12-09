@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         EditorShortcuts.install()
+        installZoomShortcut()
         buildMenu()
         _ = ensureWindowControllerReady()
         NSApp.activate(ignoringOtherApps: true)
@@ -94,6 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: "View")
         viewMenu.addItem(item("Toggle Sidebar", #selector(doToggleSidebar), "b"))
+        viewMenu.addItem(.separator())
+        viewMenu.addItem(item("Zoom In", #selector(doZoomIn), "+"))
+        viewMenu.addItem(item("Zoom Out", #selector(doZoomOut), "-"))
+        viewMenu.addItem(item("Actual Size", #selector(doResetZoom), "0"))
         viewItem.submenu = viewMenu
         main.addItem(viewItem)
 
@@ -113,6 +118,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let mi = NSMenuItem(title: title, action: action, keyEquivalent: key)
         mi.target = self
         return mi
+    }
+
+    /// The menu shows Zoom In as Cmd++ (Cmd+Shift+= on US layouts), the
+    /// macOS convention; also accept plain Cmd+= like other Mac apps do.
+    private func installZoomShortcut() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            guard mods == .command, event.charactersIgnoringModifiers == "=" else { return event }
+            Theme.zoomIn()
+            return nil
+        }
     }
 
     // MARK: - NSMenuDelegate (Open Recent)
@@ -194,4 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func doGoToLine()      { ensureWindowControllerReady().showGoToLine() }
     @objc func doQuickOpen()     { ensureWindowControllerReady().showQuickOpen() }
     @objc func doToggleSidebar() { ensureWindowControllerReady().toggleSidebar() }
+    @objc func doZoomIn()        { Theme.zoomIn() }
+    @objc func doZoomOut()       { Theme.zoomOut() }
+    @objc func doResetZoom()     { Theme.resetZoom() }
 }

@@ -44,6 +44,16 @@ final class MainWindowController: NSWindowController,
         buildUI()
         newDocument()
         installKeyMonitor()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(editorFontSizeChanged),
+            name: Theme.editorFontSizeDidChange, object: nil
+        )
+    }
+
+    /// Saved pixel scroll offsets of background tabs are stale after a zoom;
+    /// drop them so switching back scrolls to the saved cursor instead.
+    @objc private func editorFontSizeChanged(_ n: Notification) {
+        for doc in documents where doc !== curDoc { doc.scrollOffset = .zero }
     }
 
     deinit {

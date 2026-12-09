@@ -34,8 +34,65 @@ enum Theme {
 
     static let findBarBg        = NSColor(srgbRed: 0.180, green: 0.184, blue: 0.161, alpha: 1)
 
-    static let editorFont       = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-    static let lineNumFont      = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
     static let uiFont           = NSFont.systemFont(ofSize: 12, weight: .regular)
     static let uiFontSmall      = NSFont.systemFont(ofSize: 11, weight: .regular)
+
+    // MARK: - Editor font size (zoom)
+
+    /// Zoom changes the real font point size (never a scale transform), so
+    /// glyphs are always rasterized at their final size and stay sharp.
+    static let defaultEditorFontSize: CGFloat = 13
+    static let editorFontSizes: [CGFloat] = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 48]
+    static let editorFontSizeDidChange = Notification.Name("LiteEditEditorFontSizeDidChange")
+    private static let editorFontSizeKey = "EditorFontSize"
+
+    static private(set) var editorFontSize: CGFloat = {
+        let saved = UserDefaults.standard.double(forKey: editorFontSizeKey)
+        return saved > 0 ? clampFontSize(CGFloat(saved)) : defaultEditorFontSize
+    }()
+    static private(set) var editorFont  = makeEditorFont(editorFontSize)
+    static private(set) var lineNumFont = makeLineNumFont(editorFontSize)
+
+    static func zoomIn() {
+        setEditorFontSize(editorFontSizes.first(where: { $0 > editorFontSize }) ?? editorFontSize)
+    }
+
+    static func zoomOut() {
+        setEditorFontSize(editorFontSizes.last(where: { $0 < editorFontSize }) ?? editorFontSize)
+    }
+
+    static func resetZoom() {
+        setEditorFontSize(defaultEditorFontSize)
+    }
+
+    static func setEditorFontSize(_ size: CGFloat) {
+        let newSize = clampFontSize(size)
+        guard newSize != editorFontSize else { return }
+        editorFontSize = newSize
+        editorFont = makeEditorFont(newSize)
+        lineNumFont = makeLineNumFont(newSize)
+        if newSize == defaultEditorFontSize {
+            UserDefaults.standard.removeObject(forKey: editorFontSizeKey)
+        } else {
+            UserDefaults.standard.set(Double(newSize), forKey: editorFontSizeKey)
+        }
+        NotificationCenter.default.post(name: editorFontSizeDidChange, object: nil)
+    }
+
+    /// Whole points only: fractional sizes land glyphs on sub-pixel
+    /// boundaries and look soft.
+    private static func clampFontSize(_ size: CGFloat) -> CGFloat {
+        let lo = editorFontSizes.first!, hi = editorFontSizes.last!
+        return min(max(size.rounded(), lo), hi)
+    }
+
+    private static func makeEditorFont(_ size: CGFloat) -> NSFont {
+        NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+    }
+
+    /// Line numbers keep the original 11:13 ratio to the editor text.
+    private static func makeLineNumFont(_ size: CGFloat) -> NSFont {
+        let s = max(8, (size * 11 / 13).rounded())
+        return NSFont.monospacedSystemFont(ofSize: s, weight: .regular)
+    }
 }

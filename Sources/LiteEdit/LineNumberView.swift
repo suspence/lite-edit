@@ -5,13 +5,25 @@ import AppKit
 /// NSTextView rendering on macOS 15+.
 final class LineNumberView: NSView {
     private weak var textView: NSTextView?
+    private var widthConstraint: NSLayoutConstraint!
     override var isFlipped: Bool { true }
 
     init(textView: NSTextView) {
         self.textView = textView
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(equalToConstant: 48).isActive = true
+        widthConstraint = widthAnchor.constraint(equalToConstant: Self.gutterWidth())
+        widthConstraint.isActive = true
+    }
+
+    /// 48pt at the default 11pt line-number font, scaled with zoom.
+    private static func gutterWidth() -> CGFloat {
+        (48 * Theme.lineNumFont.pointSize / 11).rounded()
+    }
+
+    func editorFontDidChange() {
+        widthConstraint.constant = Self.gutterWidth()
+        needsDisplay = true
     }
 
     @available(*, unavailable)

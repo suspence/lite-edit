@@ -97,6 +97,8 @@ The entire app — editor, syntax highlighter, file explorer, session persistenc
 | Cmd+G | Go to line |
 | Cmd+P | Quick Open |
 | Cmd+B | Toggle sidebar |
+| Cmd+= / Cmd+- | Zoom text in / out (font size is remembered) |
+| Cmd+0 | Reset text size |
 | Option+Up/Down | Move line up/down |
 | Cmd+Shift+K | Delete current line |
 | Cmd+Shift+L | Select all occurrences (multi-cursor edit) |
