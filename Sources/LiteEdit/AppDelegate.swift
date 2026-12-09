@@ -77,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(.separator())
+        // No target: routed through the responder chain to the focused EditorViewController.
+        editMenu.addItem(withTitle: "Toggle Comment", action: #selector(EditorViewController.toggleComment(_:)), keyEquivalent: "/")
         editItem.submenu = editMenu
         main.addItem(editItem)
 
