@@ -91,7 +91,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         wrapper.appearance = NSAppearance(named: .darkAqua)
 
         headerLabel = NSTextField(labelWithString: "EXPLORER")
-        headerLabel.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        headerLabel.font = Theme.sidebarHeaderFont
         headerLabel.textColor = Theme.sidebarText.withAlphaComponent(0.5)
         headerLabel.translatesAutoresizingMaskIntoConstraints = false
         wrapper.addSubview(headerLabel)
@@ -108,7 +108,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         outlineView.headerView = nil
         outlineView.backgroundColor = Theme.sidebarBg
         outlineView.indentationPerLevel = 16
-        outlineView.rowHeight = 24
+        outlineView.rowHeight = Theme.sidebarRowHeight
         outlineView.selectionHighlightStyle = .regular
         outlineView.allowsMultipleSelection = false
 
@@ -142,6 +142,48 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         ])
 
         view = wrapper
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(sidebarFontSizeChanged),
+            name: Theme.sidebarFontSizeDidChange, object: nil
+        )
+        // While not pinned, the sidebar follows the editor zoom.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(editorFontSizeChanged),
+            name: Theme.editorFontSizeDidChange, object: nil
+        )
+    }
+
+    /// True when keyboard focus is in the file tree, so zoom targets it.
+    var hasKeyboardFocus: Bool {
+        guard isViewLoaded, !view.isHidden,
+              let fr = view.window?.firstResponder as? NSView else { return false }
+        return fr.isDescendant(of: view)
+    }
+
+    @objc private func editorFontSizeChanged(_ n: Notification) {
+        // Quarter rate means many editor steps leave the sidebar size as is.
+        guard Theme.sidebarPinnedFontSize == nil,
+              headerLabel.font?.pointSize != Theme.sidebarFontSize else { return }
+        sidebarFontSizeChanged(n)
+    }
+
+    @objc private func sidebarFontSizeChanged(_ n: Notification) {
+        headerLabel.font = Theme.sidebarHeaderFont
+        // Cells are rebuilt on reload; expansion state survives because the
+        // FileItem objects are unchanged. Keep the selection without
+        // re-opening the selected file.
+        let selected = outlineView.item(atRow: outlineView.selectedRow)
+        outlineView.rowHeight = Theme.sidebarRowHeight
+        outlineView.reloadData()
+        if let item = selected {
+            let row = outlineView.row(forItem: item)
+            if row >= 0 {
+                suppressSelectionCallback = true
+                outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                suppressSelectionCallback = false
+            }
+        }
     }
 
     func openFolder(_ url: URL) {
@@ -231,7 +273,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         iv.imageScaling = .scaleProportionallyDown
 
         let tf = NSTextField(labelWithString: fi.name)
-        tf.font = Theme.uiFontSmall
+        tf.font = Theme.sidebarFont
         tf.textColor = Theme.sidebarText
         tf.lineBreakMode = .byTruncatingTail
         tf.translatesAutoresizingMaskIntoConstraints = false
@@ -244,8 +286,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         NSLayoutConstraint.activate([
             iv.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
             iv.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-            iv.widthAnchor.constraint(equalToConstant: 16),
-            iv.heightAnchor.constraint(equalToConstant: 16),
+            iv.widthAnchor.constraint(equalToConstant: Theme.sidebarIconSize),
+            iv.heightAnchor.constraint(equalToConstant: Theme.sidebarIconSize),
             tf.leadingAnchor.constraint(equalTo: iv.trailingAnchor, constant: 6),
             tf.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
             tf.centerYAnchor.constraint(equalTo: cell.centerYAnchor),

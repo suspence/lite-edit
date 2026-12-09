@@ -16,8 +16,8 @@ final class TabBarView: NSView {
     private(set) var tabs: [TabItem] = []
     private(set) var selectedIndex: Int = 0
 
-    private let tabHeight: CGFloat = 32
-    private let tabWidth: CGFloat = 180
+    private var tabHeight: CGFloat { Theme.tabBarHeight }
+    private var tabWidth: CGFloat { Theme.tabWidth }
 
     private var bgLayers: [NSView] = []
     private var accentLayers: [NSView] = []
@@ -68,17 +68,32 @@ final class TabBarView: NSView {
         titleLabels[index].stringValue = displayTitle
     }
 
+    /// Called after the editor zoom changes: tab fonts and geometry follow it.
+    func fontSizeDidChange() {
+        rebuildTabs()
+    }
+
+    private var titleFont: NSFont { NSFont.systemFont(ofSize: Theme.tabFontSize) }
+    private var closeFont: NSFont { NSFont.systemFont(ofSize: Theme.tabFontSize + 2, weight: .light) }
+
     override func layout() {
         super.layout()
         let b = bounds
         bottomBorder.frame = NSRect(x: 0, y: tabHeight - 1, width: b.width, height: 1)
 
+        // At the default 12pt these come out as the original 16pt-tall
+        // labels at y = 8 in a 32pt tab.
+        let scale = Theme.tabFontSize / 12
+        let labelH = (16 * scale).rounded()
+        let labelY = ((tabHeight - labelH) / 2).rounded()
+        let closeW = (14 * scale).rounded()
+
         for (i, bg) in bgLayers.enumerated() {
             let x = CGFloat(i) * tabWidth
             bg.frame = NSRect(x: x, y: 0, width: tabWidth, height: tabHeight)
             accentLayers[i].frame = NSRect(x: x, y: 0, width: tabWidth, height: 2)
-            titleLabels[i].frame = NSRect(x: x + 14, y: 8, width: tabWidth - 42, height: 16)
-            closeLabels[i].frame = NSRect(x: x + tabWidth - 26, y: 8, width: 14, height: 16)
+            titleLabels[i].frame = NSRect(x: x + 14, y: labelY, width: tabWidth - 28 - closeW, height: labelH)
+            closeLabels[i].frame = NSRect(x: x + tabWidth - 12 - closeW, y: labelY, width: closeW, height: labelH)
             separators[i].frame = NSRect(x: x + tabWidth - 1, y: 4, width: 1, height: tabHeight - 8)
         }
     }
@@ -114,7 +129,7 @@ final class TabBarView: NSView {
 
             let displayTitle = tab.isModified ? "● \(tab.title)" : tab.title
             let lbl = NSTextField(labelWithString: displayTitle)
-            lbl.font = NSFont.systemFont(ofSize: 12)
+            lbl.font = titleFont
             lbl.lineBreakMode = .byTruncatingTail
             lbl.isBordered = false
             lbl.isEditable = false
@@ -123,7 +138,7 @@ final class TabBarView: NSView {
             titleLabels.append(lbl)
 
             let close = NSTextField(labelWithString: "×")
-            close.font = NSFont.systemFont(ofSize: 14, weight: .light)
+            close.font = closeFont
             close.alignment = .center
             close.isBordered = false
             close.isEditable = false
@@ -150,7 +165,7 @@ final class TabBarView: NSView {
             bgLayers[i].layer?.backgroundColor = (active ? Theme.background : Theme.tabInactive).cgColor
             accentLayers[i].isHidden = !active
             titleLabels[i].textColor = active ? Theme.tabTextActive : Theme.tabText
-            titleLabels[i].font = NSFont.systemFont(ofSize: 12, weight: active ? .medium : .regular)
+            titleLabels[i].font = NSFont.systemFont(ofSize: Theme.tabFontSize, weight: active ? .medium : .regular)
             closeLabels[i].textColor = active ? Theme.tabText : Theme.tabText.withAlphaComponent(0.3)
             separators[i].isHidden = active
         }
@@ -162,7 +177,7 @@ final class TabBarView: NSView {
         guard idx >= 0, idx < tabs.count else { return }
 
         let tabRight = CGFloat(idx + 1) * tabWidth
-        if pt.x > tabRight - 30 {
+        if pt.x > tabRight - (30 * Theme.tabFontSize / 12).rounded() {
             delegate?.tabBarDidCloseTab(at: idx)
         } else {
             delegate?.tabBarDidSelectTab(at: idx)

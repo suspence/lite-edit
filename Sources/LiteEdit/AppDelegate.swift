@@ -1,6 +1,6 @@
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var windowController: MainWindowController?
     private var recentMenu: NSMenu!
 
@@ -14,8 +14,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return wc
     }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // We add our own "Full Screen" item; stop AppKit from inserting its
+        // "Enter Full Screen" / "Exit Full Screen" item into the View menu.
+        UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         EditorShortcuts.install()
+        installZoomShortcut()
         buildMenu()
         _ = ensureWindowControllerReady()
         NSApp.activate(ignoringOtherApps: true)
@@ -94,6 +101,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: "View")
         viewMenu.addItem(item("Toggle Sidebar", #selector(doToggleSidebar), "b"))
+        viewMenu.addItem(.separator())
+        viewMenu.addItem(item("Zoom In", #selector(doZoomIn), "+"))
+        viewMenu.addItem(item("Zoom Out", #selector(doZoomOut), "-"))
+        viewMenu.addItem(item("Reset", #selector(doResetZoom), "0"))
+        viewMenu.addItem(.separator())
+        let fullScreen = item("Full Screen", #selector(doToggleFullScreen), "f")
+        fullScreen.keyEquivalentModifierMask = [.control, .command]
+        viewMenu.addItem(fullScreen)
         viewItem.submenu = viewMenu
         main.addItem(viewItem)
 
@@ -113,6 +128,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let mi = NSMenuItem(title: title, action: action, keyEquivalent: key)
         mi.target = self
         return mi
+    }
+
+    /// The menu shows Zoom In as Cmd++ (Cmd+Shift+= on US layouts), the
+    /// macOS convention; also accept plain Cmd+= like other Mac apps do.
+    private func installZoomShortcut() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            guard let self = self, mods == .command,
+                  event.charactersIgnoringModifiers == "=" else { return event }
+            self.doZoomIn()
+            return nil
+        }
     }
 
     // MARK: - NSMenuDelegate (Open Recent)
@@ -194,4 +221,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func doGoToLine()      { ensureWindowControllerReady().showGoToLine() }
     @objc func doQuickOpen()     { ensureWindowControllerReady().showQuickOpen() }
     @objc func doToggleSidebar() { ensureWindowControllerReady().toggleSidebar() }
+    @objc func doZoomIn()        { ensureWindowControllerReady().zoomIn() }
+    @objc func doZoomOut()       { ensureWindowControllerReady().zoomOut() }
+    @objc func doResetZoom()     { ensureWindowControllerReady().resetZoom() }
+    /// Routed through here (not NSWindow.toggleFullScreen directly) so AppKit
+    /// doesn't retitle the item "Enter/Exit Full Screen".
+    @objc func doToggleFullScreen() { ensureWindowControllerReady().window?.toggleFullScreen(nil) }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(doToggleFullScreen) {
+            let isFull = windowController?.window?.styleMask.contains(.fullScreen) ?? false
+            menuItem.state = isFull ? .on : .off
+        }
+        return true
+    }
 }
