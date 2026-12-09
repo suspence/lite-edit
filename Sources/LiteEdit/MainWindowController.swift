@@ -318,7 +318,6 @@ final class MainWindowController: NSWindowController,
         guard doc.isModified else { return true }
         let a = NSAlert()
         a.messageText = "Save changes to \(doc.displayName)?"
-        a.informativeText = "Your changes will be lost if you don't save them."
         a.addButton(withTitle: "Save")
         a.addButton(withTitle: "Don't Save")
         a.addButton(withTitle: "Cancel")
