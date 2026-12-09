@@ -74,11 +74,15 @@ final class MainWindowController: NSWindowController,
 
     // MARK: - Zoom
 
-    /// Cmd+= / Cmd+- / Cmd+0 zoom whichever pane has keyboard focus: the
-    /// file tree when it is focused, otherwise the editor (and tabs).
-    func zoomIn()    { sidebarVC.hasKeyboardFocus ? Theme.zoomSidebarIn()    : Theme.zoomIn() }
-    func zoomOut()   { sidebarVC.hasKeyboardFocus ? Theme.zoomSidebarOut()   : Theme.zoomOut() }
-    func resetZoom() { sidebarVC.hasKeyboardFocus ? Theme.resetSidebarZoom() : Theme.resetZoom() }
+    /// Cmd+= / Cmd+- zoom whichever pane has keyboard focus: the file tree
+    /// when it is focused, otherwise the editor (and tabs, status bar and an
+    /// un-pinned sidebar). Cmd+0 resets everything to defaults.
+    func zoomIn()  { sidebarVC.hasKeyboardFocus ? Theme.zoomSidebarIn()  : Theme.zoomIn() }
+    func zoomOut() { sidebarVC.hasKeyboardFocus ? Theme.zoomSidebarOut() : Theme.zoomOut() }
+    func resetZoom() {
+        Theme.resetSidebarZoom()
+        Theme.resetZoom()
+    }
 
     deinit {
         if let monitor = keyMonitor { NSEvent.removeMonitor(monitor) }
