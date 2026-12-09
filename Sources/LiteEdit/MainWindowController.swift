@@ -6,7 +6,8 @@ final class MainWindowController: NSWindowController,
     TabBarViewDelegate,
     SidebarDelegate,
     FindBarDelegate,
-    QuickOpenDelegate
+    QuickOpenDelegate,
+    NSWindowDelegate
 {
     private var splitView: NSSplitView!
     private var sidebarVC: SidebarViewController!
@@ -41,6 +42,7 @@ final class MainWindowController: NSWindowController,
         w.backgroundColor = Theme.background
 
         self.init(window: w)
+        w.delegate = self
         buildUI()
         newDocument()
         installKeyMonitor()
@@ -291,23 +293,90 @@ final class MainWindowController: NSWindowController,
     func closeCurrentTab() {
         guard curIdx >= 0, curIdx < documents.count else { return }
         let doc = documents[curIdx]
-        if doc.isModified {
-            let a = NSAlert()
-            a.messageText = "Save changes to \(doc.displayName)?"
-            a.informativeText = "Your changes will be lost if you don't save them."
-            a.addButton(withTitle: "Save")
-            a.addButton(withTitle: "Don't Save")
-            a.addButton(withTitle: "Cancel")
-            let resp = a.runModal()
-            if resp == .alertFirstButtonReturn { saveDocument() }
-            else if resp == .alertThirdButtonReturn { return }
-        }
-        documents.remove(at: curIdx)
+        // Keep the tab unless its changes were saved or explicitly discarded.
+        guard confirmSaveOrDiscard(doc) else { return }
+        guard let i = documents.firstIndex(where: { $0 === doc }) else { return }
+        documents.remove(at: i)
         if documents.isEmpty { newDocument(); return }
-        curIdx = min(curIdx, documents.count - 1)
+        curIdx = min(i, documents.count - 1)
         editorVC.document = documents[curIdx]
         refreshTabs(); refreshStatus()
+        window?.title = "LiteEdit — \(documents[curIdx].displayName)"
         deferredRestoreCursor()
+    }
+
+    // MARK: - Unsaved changes
+
+    /// Set once every modified document has been saved or discarded for the
+    /// current close/quit, so the window close and app quit don't ask twice.
+    private var unsavedChangesResolved = false
+
+    /// Asks whether to save a modified document. Returns true when it is safe
+    /// to drop the document (saved, unmodified, or "Don't Save"), and false
+    /// when the user cancelled or the save did not complete.
+    private func confirmSaveOrDiscard(_ doc: Document) -> Bool {
+        guard doc.isModified else { return true }
+        let a = NSAlert()
+        a.messageText = "Save changes to \(doc.displayName)?"
+        a.addButton(withTitle: "Save")
+        a.addButton(withTitle: "Don't Save")
+        a.addButton(withTitle: "Cancel")
+        switch a.runModal() {
+        case .alertFirstButtonReturn:  return saveSynchronously(doc)
+        case .alertSecondButtonReturn: return true
+        default:                       return false
+        }
+    }
+
+    /// Saves `doc`, showing a modal Save panel for Untitled documents.
+    /// Returns true only if the content was written to disk.
+    private func saveSynchronously(_ doc: Document) -> Bool {
+        if doc.fileURL != nil {
+            do {
+                try doc.save()
+                refreshTabs()
+                return true
+            } catch {
+                NSAlert(error: error).runModal()
+                return false
+            }
+        }
+        let p = NSSavePanel()
+        p.canCreateDirectories = true
+        p.nameFieldStringValue = doc.displayName
+        guard p.runModal() == .OK, let url = p.url else { return false }
+        do {
+            try doc.save(to: url)
+            RecentItems.addFile(url)
+            refreshTabs(); refreshStatus()
+            if doc === curDoc { window?.title = "LiteEdit — \(doc.displayName)" }
+            return true
+        } catch {
+            NSAlert(error: error).runModal()
+            return false
+        }
+    }
+
+    /// Walks every modified document, showing each one and asking to save it.
+    /// Returns false if the user cancels or any save fails; the documents
+    /// already handled stay as they are and nothing is closed.
+    func reviewUnsavedChanges() -> Bool {
+        if unsavedChangesResolved { return true }
+        for doc in documents where doc.isModified {
+            if let i = documents.firstIndex(where: { $0 === doc }), i != curIdx {
+                tabBarDidSelectTab(at: i)
+            }
+            window?.makeKeyAndOrderFront(nil)
+            guard confirmSaveOrDiscard(doc) else { return false }
+        }
+        unsavedChangesResolved = true
+        return true
+    }
+
+    // MARK: - NSWindowDelegate
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        reviewUnsavedChanges()
     }
 
     func openFolder() {
@@ -464,6 +533,7 @@ final class MainWindowController: NSWindowController,
     // MARK: - EditorViewControllerDelegate
 
     func editorTextDidChange(_ vc: EditorViewController) {
+        unsavedChangesResolved = false
         if let doc = curDoc {
             tabBar.updateTab(at: curIdx, item: TabItem(title: doc.displayName, isModified: doc.isModified))
         }
@@ -485,10 +555,21 @@ final class MainWindowController: NSWindowController,
     }
 
     func tabBarDidCloseTab(at index: Int) {
-        let prev = curIdx
-        curIdx = index
+        guard index >= 0, index < documents.count else { return }
+        if index != curIdx {
+            if documents[index].isModified {
+                // Show the tab being asked about; it stays selected on Cancel.
+                tabBarDidSelectTab(at: index)
+            } else {
+                // Closing an unmodified background tab keeps the current one.
+                let current = curDoc
+                documents.remove(at: index)
+                curIdx = documents.firstIndex { $0 === current } ?? 0
+                refreshTabs()
+                return
+            }
+        }
         closeCurrentTab()
-        if curIdx != prev { refreshTabs() }
     }
 
     // MARK: - SidebarDelegate

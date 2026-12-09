@@ -41,9 +41,11 @@ final class Document {
     }
 
     func save(to url: URL) throws {
+        // Write first so a failed Save As leaves the document untouched.
+        try content.write(to: url, atomically: true, encoding: .utf8)
         fileURL = url
         language = Document.detectLanguage(for: url)
-        try save()
+        markSaved()
     }
 
     // MARK: - Language
