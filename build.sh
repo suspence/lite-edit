@@ -68,6 +68,15 @@ cat > "${BUNDLE}/Contents/Info.plist" << 'PLIST'
 </plist>
 PLIST
 
+# macOS caches app icons by bundle path, so a rebuilt bundle can keep showing
+# the previous icon. Bump the bundle's mtime and re-register it so Finder and
+# the Dock pick up the new AppIcon.icns.
+touch "${BUNDLE}"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [ -x "${LSREGISTER}" ]; then
+  "${LSREGISTER}" -f "${BUNDLE}" || true
+fi
+
 echo ""
 echo "✓ Built ${BUNDLE} ($(du -sh "${BUNDLE}" | cut -f1) on disk)"
 echo "  Run:  open ${BUNDLE}"
