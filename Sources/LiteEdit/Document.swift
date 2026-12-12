@@ -78,6 +78,28 @@ final class Document {
             case .plainText:  return "Plain Text"
             }
         }
+
+        /// Line-comment syntax used by Toggle Comment (Cmd+/).
+        /// `suffix` is non-nil for languages that only have block comments,
+        /// in which case each line is wrapped individually. `nil` means the
+        /// language has no comment syntax.
+        var commentSyntax: (prefix: String, suffix: String?)? {
+            switch self {
+            case .swift, .javascript, .typescript, .rust, .go,
+                 .c, .cpp, .java:
+                return ("//", nil)
+            case .python, .ruby, .shell, .yaml, .toml:
+                return ("#", nil)
+            case .sql:
+                return ("--", nil)
+            case .css:
+                return ("/*", "*/")
+            case .html, .xml, .markdown:
+                return ("<!--", "-->")
+            case .json, .plainText:
+                return nil
+            }
+        }
     }
 
     static func detectLanguage(for url: URL) -> Language {

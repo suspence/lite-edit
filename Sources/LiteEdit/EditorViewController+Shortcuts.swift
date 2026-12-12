@@ -5,6 +5,8 @@
 //   Cmd+Shift+K        Delete the current line
 //   Cmd+Shift+L        Select all occurrences → enters multi-edit mode
 //                      (type to replace all at once, Backspace works, Escape exits)
+//   Cmd+/              Toggle line comment on the current line or selected lines
+//                      (bound through Edit ▸ Toggle Comment, see AppDelegate)
 //
 // Activation: call  EditorShortcuts.install()  once at app launch,
 // e.g. at the top of AppDelegate.applicationDidFinishLaunching(_:).
@@ -395,6 +397,130 @@ extension EditorViewController {
         replaceText(in: lineRange, with: result)
         textView.setSelectedRange(NSRange(location: lineRange.location,
                                           length: (result as NSString).length))
+    }
+}
+
+// MARK: - Cmd+/ — toggle line comment
+
+extension EditorViewController {
+
+    /// Comments or uncomments the current line, or every line touched by the
+    /// selection, using the document language's comment syntax. If every
+    /// non-blank line is already commented, the comment markers are removed;
+    /// otherwise all non-blank lines are commented at their shared indentation.
+    /// Reached through the responder chain from Edit ▸ Toggle Comment (Cmd+/).
+    @objc func toggleComment(_ sender: Any?) {
+        guard let syntax = document?.language.commentSyntax else { NSSound.beep(); return }
+        let prefix = syntax.prefix
+        let suffix = syntax.suffix
+        let prefixLen = (prefix as NSString).length
+
+        let ns  = textView.string as NSString
+        let sel = textView.selectedRange()
+
+        // A selection that ends right after a newline shouldn't pull in the next line.
+        var target = sel
+        if sel.length > 0, ns.character(at: NSMaxRange(sel) - 1) == 0x0A {
+            target.length -= 1
+        }
+
+        let lineRange = ns.lineRange(for: target)
+        let block = ns.substring(with: lineRange)
+        let endsWithNewline = block.hasSuffix("\n")
+
+        // Split into lines, keeping any "\r" from CRLF endings out of the line body.
+        var rawLines = (block as NSString).components(separatedBy: "\n")
+        if endsWithNewline { rawLines.removeLast() }
+        let lines = rawLines.map { (line: String) -> (body: String, cr: String) in
+            let l = line as NSString
+            if l.length > 0, l.character(at: l.length - 1) == 0x0D {
+                return (l.substring(to: l.length - 1), "\r")
+            }
+            return (line, "")
+        }
+
+        func indentWidth(_ s: String) -> Int {
+            var n = 0
+            for u in s.utf16 { if u == 0x20 || u == 0x09 { n += 1 } else { break } }
+            return n
+        }
+        func isBlank(_ s: String) -> Bool {
+            s.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        func splitTrailingWhitespace(_ s: String) -> (core: String, tail: String) {
+            let core = s.replacingOccurrences(of: "[ \t]+$", with: "", options: .regularExpression)
+            return (core, String(s.dropFirst(core.count)))
+        }
+        func isCommented(_ s: String) -> Bool {
+            let t = splitTrailingWhitespace((s as NSString).substring(from: indentWidth(s))).core
+            guard t.hasPrefix(prefix) else { return false }
+            guard let suffix = suffix else { return true }
+            return t.count >= prefix.count + suffix.count && t.hasSuffix(suffix)
+        }
+
+        let nonBlank = lines.indices.filter { !isBlank(lines[$0].body) }
+        // When every line is blank (e.g. an empty line), comment them anyway.
+        let targets = Set(nonBlank.isEmpty ? Array(lines.indices) : nonBlank)
+        let uncomment = !nonBlank.isEmpty && nonBlank.allSatisfy { isCommented(lines[$0].body) }
+        let column = targets.map { indentWidth(lines[$0].body) }.min() ?? 0
+
+        // Per-line edit info for the first line, used to keep a bare cursor in place.
+        var firstLineEdit: (start: Int, delta: Int)? = nil
+
+        var newLines: [String] = []
+        for (i, line) in lines.enumerated() {
+            var body = line.body
+            if targets.contains(i) {
+                if uncomment {
+                    let indent = indentWidth(body)
+                    let lead = (body as NSString).substring(to: indent)
+                    let parts = splitTrailingWhitespace((body as NSString).substring(from: indent))
+                    var core = String(parts.core.dropFirst(prefix.count))
+                    var removed = prefixLen
+                    if core.hasPrefix(" ") { core.removeFirst(); removed += 1 }
+                    if let suffix = suffix {
+                        core = String(core.dropLast(suffix.count))
+                        if core.hasSuffix(" ") { core.removeLast() }
+                    }
+                    body = lead + core + parts.tail
+                    if i == 0 { firstLineEdit = (indent, -removed) }
+                } else {
+                    let b = body as NSString
+                    let lead = b.substring(to: column)
+                    var rest = b.substring(from: column)
+                    if let suffix = suffix {
+                        rest = splitTrailingWhitespace(rest).core + " " + suffix
+                    }
+                    body = lead + prefix + " " + rest
+                    if i == 0 { firstLineEdit = (column, prefixLen + 1) }
+                }
+            }
+            newLines.append(body + line.cr)
+        }
+
+        var replacement = newLines.joined(separator: "\n")
+        if endsWithNewline { replacement += "\n" }
+        guard replacement != block else { return }
+
+        replaceText(in: lineRange, with: replacement)
+
+        let newLen = (replacement as NSString).length
+        if sel.length == 0 && lines.count == 1 {
+            // Keep the caret on the same character it was on before.
+            var offset = sel.location - lineRange.location
+            if let edit = firstLineEdit {
+                if edit.delta > 0 {
+                    if offset >= edit.start { offset += edit.delta }
+                } else if offset > edit.start {
+                    offset -= min(offset - edit.start, -edit.delta)
+                }
+            }
+            let bodyLen = (newLines[0] as NSString).length - (lines[0].cr.isEmpty ? 0 : 1)
+            offset = max(0, min(offset, bodyLen))
+            textView.setSelectedRange(NSRange(location: lineRange.location + offset, length: 0))
+        } else {
+            textView.setSelectedRange(NSRange(location: lineRange.location, length: newLen))
+        }
     }
 }
 
