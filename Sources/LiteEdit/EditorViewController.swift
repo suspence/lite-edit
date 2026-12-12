@@ -75,10 +75,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         textView.textContainerInset = NSSize(width: 8, height: 8)
         textView.delegate = self
 
-        let tabW = " ".size(withAttributes: [.font: Theme.editorFont]).width * 4
-        let para = NSMutableParagraphStyle()
-        para.tabStops = []
-        para.defaultTabInterval = tabW
+        let para = Self.paragraphStyle(for: Theme.editorFont)
         textView.defaultParagraphStyle = para
         textView.typingAttributes = [
             .font: Theme.editorFont,
@@ -105,6 +102,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
             self, selector: #selector(boundsChanged),
             name: NSView.boundsDidChangeNotification, object: scrollView.contentView
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(editorFontSizeChanged),
+            name: Theme.editorFontSizeDidChange, object: nil
+        )
 
         view = wrapper
     }
@@ -130,6 +131,49 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: item)
     }
 
+    // MARK: - Font size (zoom)
+
+    private static func paragraphStyle(for font: NSFont) -> NSParagraphStyle {
+        let para = NSMutableParagraphStyle()
+        para.tabStops = []
+        para.defaultTabInterval = " ".size(withAttributes: [.font: font]).width * 4
+        return para
+    }
+
+    private static func applyFont(to ts: NSTextStorage, paragraphStyle: NSParagraphStyle?) {
+        var attrs: [NSAttributedString.Key: Any] = [.font: Theme.editorFont]
+        if let p = paragraphStyle { attrs[.paragraphStyle] = p }
+        ts.beginEditing()
+        ts.addAttributes(attrs, range: NSRange(location: 0, length: ts.length))
+        ts.endEditing()
+    }
+
+    @objc private func editorFontSizeChanged(_ n: Notification) {
+        // Keep the line at the top of the viewport anchored while resizing.
+        let anchor = visibleCharacterRange().location
+
+        let para = Self.paragraphStyle(for: Theme.editorFont)
+        textView.defaultParagraphStyle = para
+        textView.typingAttributes = [
+            .font: Theme.editorFont,
+            .foregroundColor: Theme.foreground,
+            .paragraphStyle: para,
+        ]
+        if let ts = textView.textStorage, ts.length > 0 {
+            Self.applyFont(to: ts, paragraphStyle: para)
+        }
+        lineNumbers?.editorFontDidChange()
+        view.layoutSubtreeIfNeeded()
+
+        guard let lm = textView.layoutManager, let ts = textView.textStorage,
+              ts.length > 0, anchor > 0, anchor < ts.length else { return }
+        lm.ensureLayout(forCharacterRange: NSRange(location: 0, length: anchor + 1))
+        let glyph = lm.glyphIndexForCharacter(at: anchor)
+        let y = lm.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).origin.y
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: y))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
     // MARK: - Document
 
     private func loadDoc() {
@@ -142,6 +186,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         suppressTextChange = true
 
         if let cached = doc.cachedTextStorage {
+            // Tabs cached before a zoom change still carry the old font.
+            if cached.length > 0,
+               (cached.attribute(.font, at: 0, effectiveRange: nil) as? NSFont) != Theme.editorFont {
+                Self.applyFont(to: cached, paragraphStyle: textView.defaultParagraphStyle)
+            }
             lm.replaceTextStorage(cached)
         } else {
             let para = textView.defaultParagraphStyle ?? NSParagraphStyle.default
